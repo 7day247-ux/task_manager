@@ -111,7 +111,7 @@ function AppInner() {
             <Dashboard tasks={tasks} onGoTaskFilter={goTaskFilter} onSignOut={handleSignOut} onChangePassword={() => setPwModalOpen(true)} />
           } />
           <Route path="/tasks" element={
-            <Tasks tasks={tasks} projects={projects} onOpenTask={openTask} filterStatus={taskFilter} />
+            <Tasks tasks={tasks} projects={projects} onReload={loadAll} showToast={showToast} onOpenTask={openTask} filterStatus={taskFilter} />
           } />
           <Route path="/calendar" element={
             <Calendar tasks={tasks} leaves={leaves} events={events} onReloadLeaves={reloadLeaves} onReloadEvents={reloadEvents} showToast={showToast} />

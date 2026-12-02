@@ -4,6 +4,7 @@ import { CAT, PRODUCT_LINE, PRODUCT_CAT } from '../utils/constants';
 import { isCustomCat, getSteps, pct, openPause, pausedWorkdays, elapsedDays } from '../utils/helpers';
 import TaskTable from '../components/TaskTable';
 import LeadTimeModal from '../components/LeadTimeModal';
+import ProjectsModal from '../components/ProjectsModal';
 
 const VIEWS = [
   { id: 'cat', label: '카테고리별' },
@@ -20,8 +21,9 @@ const md = d => (d ? d.slice(5).replace('-', '.') : '');
 const ssGet = (k, d) => { try { return sessionStorage.getItem(k) || d; } catch { return d; } };
 const ssSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* 저장 안 돼도 괜찮음 */ } };
 
-export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filterStatus }) {
+export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filterStatus, onReload, showToast }) {
   const [ltOpen, setLtOpen] = useState(false);
+  const [pmOpen, setPmOpen] = useState(false);
   // 제품 필터: 건과/빙과 → 구분(콘 등), IP. 화면을 옮겨도 유지한다.
   const [line, setLine] = useState(() => ssGet('tk-line', 'all'));
   const [pcat, setPcat] = useState(() => ssGet('tk-pcat', ''));
@@ -139,6 +141,7 @@ export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filt
           <div className="ps">전체 업무 현황</div>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
+        <button className="btn" onClick={() => setPmOpen(true)}>제품</button>
         <button className="btn" onClick={() => setLtOpen(true)}>리드타임</button>
         <button className="btn btn-p" onClick={() => onOpenTask(null, 'pkg')}>
           <span>+</span><span className="hide-mobile"> 새 태스크</span>
@@ -146,6 +149,7 @@ export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filt
         </div>
       </div>
       {ltOpen && <LeadTimeModal onClose={() => setLtOpen(false)} />}
+      {pmOpen && <ProjectsModal projects={projects} onReload={onReload} showToast={showToast} onClose={() => setPmOpen(false)} />}
 
       <div className="tb">
         {VIEWS.map(v => (

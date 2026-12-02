@@ -1020,3 +1020,14 @@ input.fi[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-widt
 .pe-row{margin-top:6px;}
 .pe-row .fs,.pe-row .fi{flex:1 1 90px;min-width:0;}
 .redo-note{margin:-4px 0 14px;padding:8px 12px;border-radius:10px;background:#ECE7FA;color:#5B47A8;font-size:12px;}
+
+/* ─── 제품 정보 ─── */
+.pm-g{margin-bottom:14px;}
+.pm-gt{font-size:13px;font-weight:600;color:#111;padding-bottom:6px;border-bottom:1px solid #111;}
+.pm-gt small{font-weight:400;color:#8A8A8A;}
+.pm-row{padding:10px 0;border-bottom:1px solid #EEE;}
+.pm-row.closed{opacity:.5;}
+.pm-name{font-size:13px;font-weight:500;color:#111;margin-bottom:6px;}
+.pm-f{display:flex;gap:6px;flex-wrap:wrap;}
+.pm-f .fs,.pm-f .fi{flex:1 1 80px;min-width:0;padding:6px 10px;font-size:12px;}
+.pm-miss{border-color:#FF7A1A;}

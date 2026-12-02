@@ -58,11 +58,6 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
   // ── 작업 구성 (종류 + 개수) ──
   const allProjects = [...projects, ...newProjects];
   const curProject  = allProjects.find(p => p.id === form.projectId);
-  // 연결된 제품의 건과/빙과·구분·IP. 태스크를 저장할 때 제품에도 같이 저장한다.
-  const [pe, setPe] = useState(null);
-  useEffect(() => {
-    setPe(curProject ? { line: curProject.line || '', category: curProject.category || '', ip: curProject.ip || '' } : null);
-  }, [form.projectId, curProject && curProject.id]);
   // 제품 고르기 목록: 진행 중인 제품을 빙과·건과·기타로 묶고, 그 안에서 구분(바·콘…) 순. 보류·완료는 맨 아래.
   const byCat = (a, b) => (a.category || '힣').localeCompare(b.category || '힣') || a.name.localeCompare(b.name);
   const isOpen = p => (p.status || 'active') === 'active' || p.id === form.projectId;
@@ -193,7 +188,6 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
       pauses: form.pauses,
       redoOf: form.cat === 'outsource' ? null : form.redoOf,
     };
-    const peChanged = curProject && pe && (pe.line !== (curProject.line || '') || pe.category !== (curProject.category || '') || pe.ip.trim() !== (curProject.ip || ''));
     onClose();
     showToast('저장 중...');
     try {
@@ -203,10 +197,6 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
       } else {
         const res = await api('tasks', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(toRow(data)) });
         taskId = (Array.isArray(res) ? res[0] : res || {}).id;
-      }
-      if (peChanged) {
-        await api('projects?id=eq.' + curProject.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify({ line: pe.line, category: pe.category, ip: pe.ip.trim() }) });
       }
       if (form.cat === 'outsource' && taskId) {
         const { id: oid, created_at, ...rest } = order;
@@ -360,22 +350,8 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
                   </div>
                 </div>
               )}
-              {curProject && pe && !np && (
-                <div className="dt-row pe-row">
-                  <select className="fs" value={pe.line} onChange={e => setPe({ ...pe, line: e.target.value, category: '' })}>
-                    <option value="dry">건과</option>
-                    <option value="ice">빙과</option>
-                    <option value="">기타</option>
-                  </select>
-                  <select className="fs" value={pe.category} disabled={!PRODUCT_CAT[pe.line]} onChange={e => setPe({ ...pe, category: e.target.value })}>
-                    <option value="">구분 선택</option>
-                    {(PRODUCT_CAT[pe.line] || []).map(c => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                  <input className="fi" list="ip-names" placeholder="IP (NB면 비워둬요)" value={pe.ip} onChange={e => setPe({ ...pe, ip: e.target.value })} />
-                </div>
-              )}
               <datalist id="ip-names">{ipNames.map(n => <option key={n} value={n} />)}</datalist>
-              <div className="fhint">IP는 이름에 '세서미)'처럼 붙이지 말고 여기 적어요. 태스크 목록에서 IP별로 모아볼 수 있어요. 같은 제품의 파우치·볼케이스·외박스를 묶어두면 완료 현황에서 제품 1개의 리드타임으로 볼 수 있어요.</div>
+              <div className="fhint">제품의 구분·IP는 태스크 화면의 '제품' 버튼에서 고쳐요. 같은 제품의 파우치·볼케이스·외박스를 묶어두면 완료 현황에서 제품 1개의 리드타임으로 볼 수 있어요.</div>
             </div>
           )}
 
