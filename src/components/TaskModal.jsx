@@ -63,6 +63,15 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
   useEffect(() => {
     setPe(curProject ? { line: curProject.line || '', category: curProject.category || '', ip: curProject.ip || '' } : null);
   }, [form.projectId, curProject && curProject.id]);
+  // 제품 고르기 목록: 진행 중인 제품을 빙과·건과·기타로 묶고, 그 안에서 구분(바·콘…) 순. 보류·완료는 맨 아래.
+  const byCat = (a, b) => (a.category || '힣').localeCompare(b.category || '힣') || a.name.localeCompare(b.name);
+  const isOpen = p => (p.status || 'active') === 'active' || p.id === form.projectId;
+  const projGroups = [
+    { label: '빙과', list: allProjects.filter(p => isOpen(p) && p.line === 'ice').sort(byCat) },
+    { label: '건과', list: allProjects.filter(p => isOpen(p) && p.line === 'dry').sort(byCat) },
+    { label: '기타', list: allProjects.filter(p => isOpen(p) && p.line !== 'ice' && p.line !== 'dry').sort(byCat) },
+    { label: '보류·완료', list: allProjects.filter(p => !isOpen(p)).sort(byCat) },
+  ].filter(g => g.list.length);
   const ipNames = [...new Set(allProjects.map(p => p.ip).filter(Boolean))].sort();
   const outTasksAll = (tasks || []).filter(t => t.cat === 'outsource' && (!task || t.id !== task.id));
   const redoers = task && form.cat === 'outsource' ? (tasks || []).filter(t => t.redoOf === task.id) : [];
@@ -312,8 +321,14 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
                 <select className="fs" style={{ flex: 1, minWidth: 0 }} value={form.projectId || ''}
                   onChange={e => set('projectId', e.target.value ? parseInt(e.target.value) : null)}>
                   <option value="">연결 안함</option>
-                  {allProjects.map(p => (
-                    <option key={p.id} value={p.id}>{p.name}{PRODUCT_LINE[p.line] ? ' · ' + PRODUCT_LINE[p.line] : ''}</option>
+                  {projGroups.map(g => (
+                    <optgroup key={g.label} label={g.label + ' ' + g.list.length}>
+                      {g.list.map(p => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}{p.category ? ' · ' + p.category : ''}{p.ip && !p.name.includes(p.ip) ? ' · ' + p.ip : ''}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
                 </select>
                 {!np && <button type="button" className="btn btn-sm" onClick={() => setNp({ name: '', line: 'ice', kind: 'new', category: '', ip: '' })}>+ 새 제품</button>}
@@ -339,7 +354,7 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
                       <option value="">구분 선택</option>
                       {(PRODUCT_CAT[np.line] || []).map(c => <option key={c} value={c}>{c}</option>)}
                     </select>
-                    <input className="fi" style={{ flex: 1 }} list="ip-names" placeholder="IP (콜라보만)" value={np.ip} onChange={e => setNp({ ...np, ip: e.target.value })} />
+                    <input className="fi" style={{ flex: 1 }} list="ip-names" placeholder="IP (NB면 비워둬요)" value={np.ip} onChange={e => setNp({ ...np, ip: e.target.value })} />
                     <button type="button" className="btn btn-sm" onClick={() => setNp(null)}>취소</button>
                     <button type="button" className="btn btn-sm btn-p" onClick={createProject}>추가</button>
                   </div>
@@ -356,7 +371,7 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
                     <option value="">구분 선택</option>
                     {(PRODUCT_CAT[pe.line] || []).map(c => <option key={c} value={c}>{c}</option>)}
                   </select>
-                  <input className="fi" list="ip-names" placeholder="IP (콜라보만)" value={pe.ip} onChange={e => setPe({ ...pe, ip: e.target.value })} />
+                  <input className="fi" list="ip-names" placeholder="IP (NB면 비워둬요)" value={pe.ip} onChange={e => setPe({ ...pe, ip: e.target.value })} />
                 </div>
               )}
               <datalist id="ip-names">{ipNames.map(n => <option key={n} value={n} />)}</datalist>
@@ -674,7 +689,7 @@ function StatusControl({ form, setForm, outTasks = [], onOpenTask }) {
           <button type="button" className="btn btn-sm st-drop" onClick={() => setPending({ type: 'drop', date: today(), reason: '' })}>드롭</button>
         )}
         {paused && (
-          <button type="button" className="btn btn-sm btn-p" onClick={() => setPending({ type: 'resume', date: today() })}>재개</button>
+          <button type="button" className="btn btn-sm btn-p" onClick={() => setPending({ type: 'resume', date: today() })}>{form.status === 'handoff' ? '내가 다시 하기' : '재개'}</button>
         )}
       </div>
 

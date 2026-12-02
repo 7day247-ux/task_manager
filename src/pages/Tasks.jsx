@@ -35,7 +35,8 @@ export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filt
     const p = pById[t.projectId];
     if (line !== 'all' && (!p || p.line !== line)) return false;
     if (pcat && (!p || p.category !== pcat)) return false;
-    if (ip && (!p || p.ip !== ip)) return false;
+    if (ip === '__nb' && (!p || p.ip)) return false;
+    if (ip && ip !== '__nb' && (!p || p.ip !== ip)) return false;
     return true;
   };
   const tasks = allTasks.filter(match);
@@ -163,6 +164,7 @@ export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filt
         {ips.length > 0 && (
           <select className={'fs tk-ipsel' + (ip ? ' on' : '')} value={ip} onChange={e => pickIp(e.target.value)}>
             <option value="">모든 IP</option>
+            <option value="__nb">NB (자체 제품)</option>
             {ips.map(n => <option key={n} value={n}>{n}</option>)}
           </select>
         )}
