@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import Icon from '../components/Icon';
 import { CAT, PRODUCT_LINE, PRODUCT_CAT } from '../utils/constants';
-import { isCustomCat, getSteps, pct, openPause, pausedWorkdays, elapsedDays } from '../utils/helpers';
+import { isCustomCat, getSteps, pct, openPause, pausedWorkdays, elapsedDays, openReview, reviewDays, cleanReviews, taskIp, isAsap } from '../utils/helpers';
 import TaskTable from '../components/TaskTable';
 import LeadTimeModal from '../components/LeadTimeModal';
 import ProjectsModal from '../components/ProjectsModal';
@@ -11,6 +11,7 @@ const VIEWS = [
   { id: 'due', label: '마감일순' },
   { id: 'req', label: '요청일순' },
   { id: 'all', label: '전체 목록' },
+  { id: 'review', label: '감수 중' },
   { id: 'hold', label: '홀드' },
   { id: 'handoff', label: '외주 이관' },
   { id: 'drop', label: '드롭' },
@@ -37,25 +38,53 @@ export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filt
     const p = pById[t.projectId];
     if (line !== 'all' && (!p || p.line !== line)) return false;
     if (pcat && (!p || p.category !== pcat)) return false;
-    if (ip === '__nb' && (!p || p.ip)) return false;
-    if (ip && ip !== '__nb' && (!p || p.ip !== ip)) return false;
+    const tip = taskIp(t, p);
+    if (ip === '__nb' && (!p || tip)) return false;
+    if (ip && ip !== '__nb' && tip !== ip) return false;
     return true;
   };
   const tasks = allTasks.filter(match);
   const live = allTasks.filter(t => t.status !== 'done' && t.status !== 'drop');
   const lineCnt = l => live.filter(t => { const p = pById[t.projectId]; return p && p.line === l; }).length;
   const catCnt = c => live.filter(t => { const p = pById[t.projectId]; return p && p.line === line && p.category === c; }).length;
-  const ips = [...new Set(projects.filter(p => p.ip && allTasks.some(t => t.projectId === p.id)).map(p => p.ip))].sort();
+  const ips = [...new Set(allTasks.map(t => taskIp(t, pById[t.projectId])).filter(Boolean))].sort();
+  const reviewN = tasks.filter(t => t.status !== 'done' && t.status !== 'drop' && openReview(t)).length;
   const filtered = line !== 'all' || pcat || ip;
   const [tv, setTv] = useState(filterStatus === 'hold' ? 'hold' : filterStatus ? 'all' : 'cat');
 
   const active = filterStatus === 'asap'
-    ? tasks.filter(t => t.asap && t.status !== 'done')
+    ? tasks.filter(t => isAsap(t) && t.status !== 'done')
     : filterStatus
       ? tasks.filter(t => t.status === filterStatus)
       : tasks.filter(t => t.status !== 'done' && t.status !== 'drop' && t.status !== 'handoff');
 
   function renderContent() {
+    if (tv === 'review') {
+      const list = tasks
+        .filter(t => t.status !== 'done' && t.status !== 'drop' && openReview(t))
+        .map(t => ({ t, r: openReview(t) }))
+        .sort((a, b) => a.r.sent.localeCompare(b.r.sent));
+      if (!list.length) return <div className="mt-empty">감수를 기다리는 일이 없어요.</div>;
+      return (
+        <div className="hd-list">
+          {list.map(({ t, r }) => {
+            const n = reviewDays(r);
+            const ipn = taskIp(t, pById[t.projectId]);
+            return (
+              <button key={t.id} className="hd-row" onClick={() => onOpenTask(t.id)}>
+                <span className="hd-d">{md(r.sent)}<small>맡김</small></span>
+                <span className="hd-main">
+                  <span className="hd-name">{t.name}{ipn && <span className="tk-ip" style={{ marginLeft: 6, fontSize: 11 }}>{ipn}</span>}</span>
+                  {r.note && <span className="hd-reason">{r.note}</span>}
+                  <span className="hd-meta">{n ? n + '근무일째 기다리는 중' : '오늘 맡김'} · {cleanReviews(t.reviews).length}번째 감수</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      );
+    }
+
     if (tv === 'hold' || tv === 'drop' || tv === 'handoff') {
       const TL = { hold: '홀드', drop: '드롭', handoff: '외주 이관' }[tv];
       const list = tasks
@@ -110,8 +139,8 @@ export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filt
     const sorted = [...active];
     if (tv === 'due') {
       sorted.sort((a, b) => {
-        if (a.asap && !b.asap) return -1;
-        if (!a.asap && b.asap) return 1;
+        if (isAsap(a) && !isAsap(b)) return -1;
+        if (!isAsap(a) && isAsap(b)) return 1;
         if (!a.dueDate && !b.dueDate) return 0;
         if (!a.dueDate) return 1;
         if (!b.dueDate) return -1;
@@ -148,13 +177,13 @@ export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filt
         </button>
         </div>
       </div>
-      {ltOpen && <LeadTimeModal onClose={() => setLtOpen(false)} />}
+      {ltOpen && <LeadTimeModal tasks={allTasks} projects={projects} onClose={() => setLtOpen(false)} />}
       {pmOpen && <ProjectsModal projects={projects} onReload={onReload} showToast={showToast} onClose={() => setPmOpen(false)} />}
 
       <div className="tb">
         {VIEWS.map(v => (
           <button key={v.id} className={'chip' + (tv === v.id ? ' on' : '')} onClick={() => setTv(v.id)}>
-            {v.label}
+            {v.label}{v.id === 'review' && reviewN > 0 ? ' ' + reviewN : ''}
           </button>
         ))}
       </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import Icon from '../components/Icon';
 import { STATUS, CAT } from '../utils/constants';
-import { fmtDate, pct, getDdayInfo, today, ymd, tenure, anniversary } from '../utils/helpers';
+import { fmtDate, pct, getDdayInfo, today, ymd, tenure, anniversary, isAsap } from '../utils/helpers';
 
 function DonutCard({ id, label, percent, color, desc, onClick }) {
   const fillRef = useRef(null);
@@ -49,7 +49,7 @@ export default function Dashboard({ tasks, onGoTaskFilter, onSignOut, onChangePa
   const p3 = asapAll.length ? Math.round(asapDone.length / asapAll.length * 100) : 0;
 
   const todayStr = today();
-  const todayT = tasks.filter(t => (t.dueDate === todayStr || t.asap) && t.status !== 'done' && t.status !== 'drop' && t.status !== 'handoff');
+  const todayT = tasks.filter(t => (t.dueDate === todayStr || isAsap(t)) && t.status !== 'done' && t.status !== 'drop' && t.status !== 'handoff');
   const weekEnd = new Date(now); weekEnd.setDate(weekEnd.getDate() + (6 - now.getDay()));
   const weekT = tasks.filter(t => {
     if (!t.dueDate || t.status === 'done' || t.status === 'drop' || t.status === 'handoff') return false;
@@ -108,7 +108,7 @@ function TaskRow({ task }) {
     <div className="ds-item">
       <span className="ds-ico"><Icon name={cat.i} size={15} /></span>
       <span className="ds-name">{task.name}</span>
-      {task.asap
+      {isAsap(task)
         ? <span className="asap-t" style={{ fontSize: 11 }}>ASAP</span>
         : <span className="ds-due">{fmtDate(task.dueDate)}{dd && <span className={'dday ' + dd.cls} style={{ marginLeft: 4 }}>{dd.label}</span>}</span>
       }

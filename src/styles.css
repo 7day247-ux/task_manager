@@ -1031,3 +1031,23 @@ input.fi[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-widt
 .pm-f{display:flex;gap:6px;flex-wrap:wrap;}
 .pm-f .fs,.pm-f .fi{flex:1 1 80px;min-width:0;padding:6px 10px;font-size:12px;}
 .pm-miss{border-color:#FF7A1A;}
+
+/* ─── 감수 ─── */
+.tk-rv{padding:1px 7px;border-radius:999px;background:#111;color:#fff;}
+.rv-box{margin:0 0 14px;padding:12px;border:1px solid #E3E3E3;border-radius:14px;background:#FAFAFA;}
+.rv-hd{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:13px;font-weight:600;color:#111;}
+.rv-hd .tk-ip{font-weight:400;font-size:11px;}
+.rv-hint{font-size:11px;color:#8A8A8A;margin-bottom:8px;line-height:1.5;}
+.rv-row{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-top:1px solid #EEE;font-size:13px;}
+.rv-n{flex:none;width:28px;font-weight:600;color:#111;}
+.rv-m{flex:1;min-width:0;color:#333;line-height:1.5;}
+.rv-m small{display:block;color:#8A8A8A;font-size:11px;}
+.rv-s{flex:none;font-size:11px;padding:2px 8px;border-radius:999px;white-space:nowrap;}
+.rv-s.wait{background:#111;color:#fff;}
+.rv-s.ok{background:#E2F3E6;color:#2E7D46;}
+.rv-s.fix{background:#FFE8D6;color:#C25A00;}
+.rv-x{flex:none;border:none;background:none;color:#BDBDBD;font-size:18px;line-height:1;cursor:pointer;padding:0 2px;}
+.rv-form{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.rv-form .fi{flex:1 1 120px;min-width:0;}
+.rv-stat{display:flex;align-items:center;gap:8px;padding:6px 0 6px 10px;font-size:13px;}
+.rv-stat b{font-weight:600;color:#FF7A1A;font-variant-numeric:tabular-nums;}

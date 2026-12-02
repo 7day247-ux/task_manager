@@ -3,12 +3,12 @@ import Icon from './Icon';
 import { CAT, TYPE_LABELS, TYPE_FIELD_LABEL, ITEM_SUGGEST, POSM_LABELS, PRODUCT_LINE, PRODUCT_CAT } from '../utils/constants';
 import ImageGrid, { UploadButton } from './ImageGrid';
 import OutsourceFields, { EMPTY_ORDER } from './OutsourceFields';
-import { api, getSteps, isCustomCat, toRow, leadLabel, today, cleanPauses, openPause, pausedWorkdays, elapsedDays } from '../utils/helpers';
+import { api, getSteps, isCustomCat, toRow, leadLabel, today, cleanPauses, openPause, pausedWorkdays, elapsedDays, cleanReviews, reviewDays } from '../utils/helpers';
 
 const INIT_TASK = {
   name: '', cat: 'pkg', reqDate: '', dueDate: '', asap: false,
   status: 'waiting', note: '', ttype: 'new', pkgType: '', ecnt: 0, steps: [], doneDate: '', reqTime: '', doneTime: '',
-  items: [], proposalCount: 0, finalType: '', projectId: null, pauses: [], redoOf: null,
+  items: [], proposalCount: 0, finalType: '', projectId: null, pauses: [], redoOf: null, ip: '', reviews: [],
 };
 
 export default function TaskModal({ task, tasks, projects = [], images = [], imageComments = [], products = [], orders = [], onOpenDoc, onReloadImages, defaultCat, onClose, onSaved, showToast }) {
@@ -31,6 +31,7 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
         items: task.items || [], proposalCount: task.proposalCount || 0,
         finalType: task.finalType || '', projectId: task.projectId || null,
         pauses: cleanPauses(task.pauses), redoOf: task.redoOf || null,
+        ip: task.ip || '', reviews: cleanReviews(task.reviews),
       });
       setCtrVal(task.ecnt || 0);
       if (isCustomCat(task.cat)) {
@@ -67,7 +68,9 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
     { label: '기타', list: allProjects.filter(p => isOpen(p) && p.line !== 'ice' && p.line !== 'dry').sort(byCat) },
     { label: '보류·완료', list: allProjects.filter(p => !isOpen(p)).sort(byCat) },
   ].filter(g => g.list.length);
-  const ipNames = [...new Set(allProjects.map(p => p.ip).filter(Boolean))].sort();
+  const ipNames = [...new Set([...allProjects.map(p => p.ip), ...(tasks || []).map(t => t.ip)].filter(Boolean))].sort();
+  // 이 태스크의 IP: 직접 적은 것이 먼저, 없으면 제품의 IP. IP가 있으면 감수를 거친다.
+  const effIp = (form.ip || '').trim() || (curProject && curProject.ip) || '';
   const outTasksAll = (tasks || []).filter(t => t.cat === 'outsource' && (!task || t.id !== task.id));
   const redoers = task && form.cat === 'outsource' ? (tasks || []).filter(t => t.redoOf === task.id) : [];
   const suggest = form.cat === 'general' ? []
@@ -187,6 +190,7 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
       finalType: form.finalType, projectId: form.projectId,
       pauses: form.pauses,
       redoOf: form.cat === 'outsource' ? null : form.redoOf,
+      ip: (form.ip || '').trim(), reviews: cleanReviews(form.reviews),
     };
     onClose();
     showToast('저장 중...');
@@ -230,7 +234,7 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
       name: task.name + ' (복사)', cat: task.cat, reqDate: today(),
       dueDate: '', asap: false, status: 'waiting', steps: sc,
       note: '', ttype: task.ttype, ecnt: 0, pkgType: task.pkgType || '', doneDate: '', reqTime: '', doneTime: '',
-      items: task.items || [], proposalCount: 0, finalType: '', projectId: task.projectId || null, pauses: [],
+      items: task.items || [], proposalCount: 0, finalType: '', projectId: task.projectId || null, pauses: [], ip: task.ip || '', reviews: [],
     };
     try {
       await api('tasks', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(toRow(data)) });
@@ -351,6 +355,9 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
                 </div>
               )}
               <datalist id="ip-names">{ipNames.map(n => <option key={n} value={n} />)}</datalist>
+              <label className="fl" style={{ marginTop: 10 }}>IP (선택)</label>
+              <input className="fi" list="ip-names" value={form.ip || ''} onChange={e => set('ip', e.target.value)}
+                placeholder={curProject && curProject.ip ? curProject.ip + ' (제품 정보를 따라요)' : '와블러처럼 제품이 없는 일은 여기에 IP를 적어요'} />
               <div className="fhint">제품의 구분·IP는 태스크 화면의 '제품' 버튼에서 고쳐요. 같은 제품의 파우치·볼케이스·외박스를 묶어두면 완료 현황에서 제품 1개의 리드타임으로 볼 수 있어요.</div>
             </div>
           )}
@@ -412,6 +419,8 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
               </div>
             </div>
           </div>
+
+          {(effIp || cleanReviews(form.reviews).length > 0) && <ReviewControl form={form} setForm={setForm} ip={effIp} />}
 
           <StatusControl form={form} setForm={setForm} outTasks={(tasks || []).filter(t => t.cat === 'outsource' && t.status !== 'done' && t.id !== (task && task.id))} onOpenTask={null} />
 
@@ -592,6 +601,76 @@ function CustomStepInput({ onAdd }) {
         onChange={e => setVal(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') { onAdd(val.trim()); setVal(''); } }} />
       <button className="btn btn-sm" onClick={() => { onAdd(val.trim()); setVal(''); }}>추가</button>
+    </div>
+  );
+}
+
+const fmtMD = d => (d ? d.slice(5).replace('-', '.') : '');
+
+// IP 감수: 맡긴 날과 회신 받은 날을 남기면 감수에 며칠 걸렸는지 계산한다.
+// 감수를 맡기면 ASAP은 풀리고, 목록에는 '감수 중'으로 보인다.
+function ReviewControl({ form, setForm, ip }) {
+  const [pending, setPending] = useState(null); // { type: 'send'|'reply', date, note, result }
+  const rs = cleanReviews(form.reviews);
+  const open = rs.find(r => !r.result && !r.done);
+
+  function confirm() {
+    if (!pending) return;
+    const date = pending.date || today();
+    setForm(f => {
+      const list = cleanReviews(f.reviews);
+      if (pending.type === 'send') return { ...f, reviews: [...list, { sent: date, done: '', result: '', note: (pending.note || '').trim() }] };
+      const i = list.findIndex(r => !r.result && !r.done);
+      if (i < 0) return f;
+      return { ...f, reviews: list.map((r, k) => (k === i ? { ...r, done: date < r.sent ? r.sent : date, result: pending.result } : r)) };
+    });
+    setPending(null);
+  }
+  const remove = i => setForm(f => ({ ...f, reviews: cleanReviews(f.reviews).filter((_, k) => k !== i) }));
+
+  return (
+    <div className="rv-box">
+      <div className="rv-hd">감수 {ip && <span className="tk-ip">{ip}</span>}</div>
+      <div className="rv-hint">IP가 있는 제품은 IP사 감수를 거쳐요. ASAP은 감수에 맡기기 전까지만 적용되고, 맡기면 목록에서 '감수 중'으로 바뀌어요.</div>
+      {rs.map((r, i) => {
+        const closed = r.result || r.done;
+        const n = reviewDays(r);
+        return (
+          <div key={r.sent + i} className="rv-row">
+            <span className="rv-n">{i + 1}차</span>
+            <span className="rv-m">
+              {fmtMD(r.sent)} 맡김{closed ? ' → ' + (r.done ? fmtMD(r.done) : '?') + ' 회신' : ''}
+              {r.note && <small>{r.note}</small>}
+            </span>
+            <span className={'rv-s ' + (closed ? (r.result === '통과' ? 'ok' : 'fix') : 'wait')}>
+              {closed ? r.result + (n !== null ? ' · ' + n + '일' : '') : '감수 중 ' + (n ? n + '일째' : '오늘')}
+            </span>
+            <button type="button" className="rv-x" onClick={() => remove(i)} aria-label="감수 기록 삭제">×</button>
+          </div>
+        );
+      })}
+      {pending ? (
+        <div className="rv-form">
+          <input className="fi" type="date" value={pending.date} onChange={e => setPending(v => ({ ...v, date: e.target.value }))} aria-label="날짜" />
+          {pending.type === 'send' ? (
+            <input className="fi" style={{ flex: 2 }} placeholder="예: 3차안 AI 파일" value={pending.note} onChange={e => setPending(v => ({ ...v, note: e.target.value }))} />
+          ) : (
+            <div className="lb-seg">
+              {['통과', '수정요청'].map(k => (
+                <button type="button" key={k} className={pending.result === k ? 'on' : ''} onClick={() => setPending(v => ({ ...v, result: k }))}>{k === '수정요청' ? '수정 요청' : k}</button>
+              ))}
+            </div>
+          )}
+          <button type="button" className="btn btn-sm" onClick={() => setPending(null)}>취소</button>
+          <button type="button" className="btn btn-sm btn-p" onClick={confirm}>{pending.type === 'send' ? '맡김' : '회신 기록'}</button>
+        </div>
+      ) : (
+        <div className="rv-form">
+          {open
+            ? <button type="button" className="btn btn-sm btn-p" onClick={() => setPending({ type: 'reply', date: today(), result: '통과' })}>감수 회신 받음</button>
+            : <button type="button" className="btn btn-sm btn-p" onClick={() => setPending({ type: 'send', date: today(), note: '' })}>감수 맡기기</button>}
+        </div>
+      )}
     </div>
   );
 }

@@ -108,6 +108,8 @@ export function toRow(d) {
     project_id: d.projectId || null,
     pauses: cleanPauses(d.pauses),
     redo_of: d.redoOf || null,
+    ip: String(d.ip || '').trim(),
+    reviews: cleanReviews(d.reviews),
   };
 }
 
@@ -128,10 +130,52 @@ export function openPause(task) {
   return null;
 }
 
+// IP사 감수 기록: [{ sent: 맡긴 날, done: 회신 받은 날, result: '통과'|'수정요청'|'' (아직 회신 없음), note }]
+export function cleanReviews(v) {
+  let a = v;
+  if (typeof a === 'string') { try { a = JSON.parse(a); } catch { a = []; } }
+  if (!Array.isArray(a)) return [];
+  return a
+    .filter(x => x && x.sent)
+    .map(x => ({ sent: x.sent, done: x.done || '', result: x.result || '', note: x.note || '' }))
+    .sort((x, y) => x.sent.localeCompare(y.sent));
+}
+
+// 회신을 기다리는 중인 감수 (없으면 null)
+export function openReview(task) {
+  const open = cleanReviews(task.reviews).filter(r => !r.result && !r.done);
+  return open.length ? open[open.length - 1] : null;
+}
+
+// 감수에 걸린 근무일 수: 맡긴 다음 날부터 회신일(아직이면 오늘)까지
+export function reviewDays(r) {
+  if (!r || !r.sent || (r.result && !r.done)) return null;
+  const a = parseYmd(r.sent), b = parseYmd(r.done || today());
+  if (isNaN(a) || isNaN(b) || b < a) return null;
+  let n = 0;
+  for (const d = new Date(a); d < b;) {
+    d.setDate(d.getDate() + 1);
+    if (isWorkday(d)) n++;
+  }
+  return n;
+}
+
+// 태스크의 IP. 태스크에 직접 적은 IP가 우선이고, 없으면 연결된 제품의 IP를 따른다.
+export function taskIp(t, p) {
+  return String((t && t.ip) || '').trim() || (p && p.ip) || '';
+}
+
+// ASAP은 감수에 맡기기 전까지만 급한 일이다. 맡긴 뒤에는 IP사 회신을 기다리는 중.
+export function isAsap(t) {
+  return !!t.asap && !openReview(t);
+}
+
 // 그날 일을 멈춘 상태였는지. 멈춘 날과 재개한 날은 일한 날로 본다.
+// 감수 회신을 기다리는 날도 내가 일한 날이 아니라서 같이 뺀다.
 export function isPausedOn(task, d) {
   const ds = typeof d === 'string' ? d : ymd(d);
-  return cleanPauses(task.pauses).some(p => p.from < ds && (!p.to || ds < p.to));
+  if (cleanPauses(task.pauses).some(p => p.from < ds && (!p.to || ds < p.to))) return true;
+  return cleanReviews(task.reviews).some(r => !(r.result && !r.done) && r.sent < ds && (!r.done || ds < r.done));
 }
 
 // 멈춰 있던 근무일 수 (요청일 이후 ~ 끝 날짜까지)
@@ -189,6 +233,8 @@ export function mapTask(r) {
     projectId: r.project_id || null,
     pauses: cleanPauses(r.pauses),
     redoOf: r.redo_of || null,
+    ip: r.ip || '',
+    reviews: cleanReviews(r.reviews),
   };
 }
 

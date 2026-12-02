@@ -1,14 +1,18 @@
 import React from 'react';
 import { STATUS, CAT, TYPE_LABELS, PRODUCT_LINE } from '../utils/constants';
-import { fmtDate, pct, curStep, getDdayInfo } from '../utils/helpers';
+import { fmtDate, pct, curStep, getDdayInfo, openReview, reviewDays, taskIp, isAsap } from '../utils/helpers';
 
 // 제품 정보 한 줄: '빙과 · 콘' 과 IP 이름
 function ProdMeta({ p, t }) {
-  if (!p && !t.redoOf) return null;
+  const ip = taskIp(t, p);
+  const rv = openReview(t);
+  if (!p && !t.redoOf && !ip && !rv) return null;
   const parts = p ? [PRODUCT_LINE[p.line], p.category].filter(Boolean) : [];
+  const rn = rv ? reviewDays(rv) : null;
   return (
     <span className="tk-meta">
-      {p && p.ip && <span className="tk-ip">{p.ip}</span>}
+      {ip && <span className="tk-ip">{ip}</span>}
+      {rv && <span className="tk-rv">감수 중 {rn ? rn + '일째' : '오늘 맡김'}</span>}
       {parts.length > 0 && <span>{parts.join(' · ')}</span>}
       {t.redoOf && <span className="tk-redo">외주 재작업</span>}
     </span>
@@ -54,7 +58,7 @@ function TaskCard({ t, prod, onRowClick }) {
           요청 {fmtDate(t.reqDate)}
         </div>
         <div style={{ fontSize: 12 }}>
-          {t.asap
+          {isAsap(t)
             ? <span className="asap-t">ASAP</span>
             : t.dueDate
               ? <><span style={{ color: '#8A8A8A' }}>기한 {fmtDate(t.dueDate)}</span>{dd && <span className={'dday ' + dd.cls}>{dd.label}</span>}</>
@@ -114,7 +118,7 @@ export default function TaskTable({ rows, onRowClick, projects = [] }) {
               const pkgLabel = TYPE_LABELS[t.cat] && t.pkgType
                 ? <span className="bdg b-pkgt" style={{ fontSize: 10 }}>{TYPE_LABELS[t.cat][t.pkgType] || t.pkgType}</span>
                 : null;
-              const dueCell = t.asap
+              const dueCell = isAsap(t)
                 ? <span className="asap-t">ASAP</span>
                 : t.dueDate
                   ? <><span style={{ fontSize: 12, color: '#8A8A8A' }}>{fmtDate(t.dueDate)}</span>{dd && <span className={'dday ' + dd.cls}>{dd.label}</span>}</>
