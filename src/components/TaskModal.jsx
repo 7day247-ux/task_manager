@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import Icon from './Icon';
-import { CAT, TYPE_LABELS, TYPE_FIELD_LABEL, ITEM_SUGGEST, POSM_LABELS, PRODUCT_LINE } from '../utils/constants';
+import { CAT, TYPE_LABELS, TYPE_FIELD_LABEL, ITEM_SUGGEST, POSM_LABELS, PRODUCT_LINE, PRODUCT_CAT } from '../utils/constants';
 import ImageGrid, { UploadButton } from './ImageGrid';
 import OutsourceFields, { EMPTY_ORDER } from './OutsourceFields';
 import { api, getSteps, isCustomCat, toRow, leadLabel, today, cleanPauses, openPause, pausedWorkdays, elapsedDays } from '../utils/helpers';
@@ -8,7 +8,7 @@ import { api, getSteps, isCustomCat, toRow, leadLabel, today, cleanPauses, openP
 const INIT_TASK = {
   name: '', cat: 'pkg', reqDate: '', dueDate: '', asap: false,
   status: 'waiting', note: '', ttype: 'new', pkgType: '', ecnt: 0, steps: [], doneDate: '', reqTime: '', doneTime: '',
-  items: [], proposalCount: 0, finalType: '', projectId: null, pauses: [],
+  items: [], proposalCount: 0, finalType: '', projectId: null, pauses: [], redoOf: null,
 };
 
 export default function TaskModal({ task, tasks, projects = [], images = [], imageComments = [], products = [], orders = [], onOpenDoc, onReloadImages, defaultCat, onClose, onSaved, showToast }) {
@@ -30,7 +30,7 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
         reqTime: task.reqTime || '', doneTime: task.doneTime || '',
         items: task.items || [], proposalCount: task.proposalCount || 0,
         finalType: task.finalType || '', projectId: task.projectId || null,
-        pauses: cleanPauses(task.pauses),
+        pauses: cleanPauses(task.pauses), redoOf: task.redoOf || null,
       });
       setCtrVal(task.ecnt || 0);
       if (isCustomCat(task.cat)) {
@@ -58,6 +58,14 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
   // ── 작업 구성 (종류 + 개수) ──
   const allProjects = [...projects, ...newProjects];
   const curProject  = allProjects.find(p => p.id === form.projectId);
+  // 연결된 제품의 건과/빙과·구분·IP. 태스크를 저장할 때 제품에도 같이 저장한다.
+  const [pe, setPe] = useState(null);
+  useEffect(() => {
+    setPe(curProject ? { line: curProject.line || '', category: curProject.category || '', ip: curProject.ip || '' } : null);
+  }, [form.projectId, curProject && curProject.id]);
+  const ipNames = [...new Set(allProjects.map(p => p.ip).filter(Boolean))].sort();
+  const outTasksAll = (tasks || []).filter(t => t.cat === 'outsource' && (!task || t.id !== task.id));
+  const redoers = task && form.cat === 'outsource' ? (tasks || []).filter(t => t.redoOf === task.id) : [];
   const suggest = form.cat === 'general' ? []
     : form.cat === 'posm' ? Object.values(POSM_LABELS).filter(v => v !== '기타')
     : curProject && ITEM_SUGGEST[curProject.line] ? ITEM_SUGGEST[curProject.line]
@@ -89,7 +97,7 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
     try {
       const rows = await api('projects', {
         method: 'POST', headers: { Prefer: 'return=representation' },
-        body: JSON.stringify({ name: np.name.trim(), kind: np.kind, line: np.line, status: 'active' }),
+        body: JSON.stringify({ name: np.name.trim(), kind: np.kind, line: np.line, category: np.category || '', ip: (np.ip || '').trim(), status: 'active' }),
       });
       if (rows && rows[0]) {
         setNewProjects(prev => [...prev, rows[0]]);
@@ -174,7 +182,9 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
       items: form.items, proposalCount: form.proposalCount,
       finalType: form.finalType, projectId: form.projectId,
       pauses: form.pauses,
+      redoOf: form.cat === 'outsource' ? null : form.redoOf,
     };
+    const peChanged = curProject && pe && (pe.line !== (curProject.line || '') || pe.category !== (curProject.category || '') || pe.ip.trim() !== (curProject.ip || ''));
     onClose();
     showToast('저장 중...');
     try {
@@ -184,6 +194,10 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
       } else {
         const res = await api('tasks', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(toRow(data)) });
         taskId = (Array.isArray(res) ? res[0] : res || {}).id;
+      }
+      if (peChanged) {
+        await api('projects?id=eq.' + curProject.id, { method: 'PATCH', headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ line: pe.line, category: pe.category, ip: pe.ip.trim() }) });
       }
       if (form.cat === 'outsource' && taskId) {
         const { id: oid, created_at, ...rest } = order;
@@ -302,7 +316,7 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
                     <option key={p.id} value={p.id}>{p.name}{PRODUCT_LINE[p.line] ? ' · ' + PRODUCT_LINE[p.line] : ''}</option>
                   ))}
                 </select>
-                {!np && <button type="button" className="btn btn-sm" onClick={() => setNp({ name: '', line: 'dry', kind: 'new' })}>+ 새 제품</button>}
+                {!np && <button type="button" className="btn btn-sm" onClick={() => setNp({ name: '', line: 'ice', kind: 'new', category: '', ip: '' })}>+ 새 제품</button>}
               </div>
               {np && (
                 <div className="np-box">
@@ -310,7 +324,7 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
                     onChange={e => setNp({ ...np, name: e.target.value })}
                     onKeyDown={e => { if (e.key === 'Enter') createProject(); }} />
                   <div className="dt-row">
-                    <select className="fs" style={{ flex: 1 }} value={np.line} onChange={e => setNp({ ...np, line: e.target.value })}>
+                    <select className="fs" style={{ flex: 1 }} value={np.line} onChange={e => setNp({ ...np, line: e.target.value, category: '' })}>
                       <option value="dry">건과</option>
                       <option value="ice">빙과</option>
                       <option value="">기타</option>
@@ -319,12 +333,51 @@ export default function TaskModal({ task, tasks, projects = [], images = [], ima
                       <option value="new">신제품</option>
                       <option value="renewal">리뉴얼</option>
                     </select>
+                  </div>
+                  <div className="dt-row">
+                    <select className="fs" style={{ flex: 1 }} value={np.category} disabled={!PRODUCT_CAT[np.line]} onChange={e => setNp({ ...np, category: e.target.value })}>
+                      <option value="">구분 선택</option>
+                      {(PRODUCT_CAT[np.line] || []).map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                    <input className="fi" style={{ flex: 1 }} list="ip-names" placeholder="IP (콜라보만)" value={np.ip} onChange={e => setNp({ ...np, ip: e.target.value })} />
                     <button type="button" className="btn btn-sm" onClick={() => setNp(null)}>취소</button>
                     <button type="button" className="btn btn-sm btn-p" onClick={createProject}>추가</button>
                   </div>
                 </div>
               )}
-              <div className="fhint">같은 제품의 파우치·볼케이스·외박스를 묶어두면 완료 현황에서 제품 1개의 리드타임으로 볼 수 있어요.</div>
+              {curProject && pe && !np && (
+                <div className="dt-row pe-row">
+                  <select className="fs" value={pe.line} onChange={e => setPe({ ...pe, line: e.target.value, category: '' })}>
+                    <option value="dry">건과</option>
+                    <option value="ice">빙과</option>
+                    <option value="">기타</option>
+                  </select>
+                  <select className="fs" value={pe.category} disabled={!PRODUCT_CAT[pe.line]} onChange={e => setPe({ ...pe, category: e.target.value })}>
+                    <option value="">구분 선택</option>
+                    {(PRODUCT_CAT[pe.line] || []).map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                  <input className="fi" list="ip-names" placeholder="IP (콜라보만)" value={pe.ip} onChange={e => setPe({ ...pe, ip: e.target.value })} />
+                </div>
+              )}
+              <datalist id="ip-names">{ipNames.map(n => <option key={n} value={n} />)}</datalist>
+              <div className="fhint">IP는 이름에 '세서미)'처럼 붙이지 말고 여기 적어요. 태스크 목록에서 IP별로 모아볼 수 있어요. 같은 제품의 파우치·볼케이스·외박스를 묶어두면 완료 현황에서 제품 1개의 리드타임으로 볼 수 있어요.</div>
+            </div>
+          )}
+
+          {['pkg', 'posm', 'inhouse'].includes(form.cat) && outTasksAll.length > 0 && (
+            <div className="fg">
+              <label className="fl">외주 재작업 (선택)</label>
+              <select className="fs" value={form.redoOf || ''} onChange={e => set('redoOf', e.target.value ? Number(e.target.value) : null)}>
+                <option value="">해당 없음</option>
+                {outTasksAll.map(t => <option key={t.id} value={t.id}>{t.status === 'done' ? '(완료) ' : ''}{t.name}</option>)}
+              </select>
+              <div className="fhint">외주 결과물이 반려돼 내가 다시 하는 경우, 원래 외주 건을 골라요. 외주 건은 돈이 나간 기록이라 지우지 말고 완료로 닫아두세요.</div>
+            </div>
+          )}
+
+          {redoers.length > 0 && (
+            <div className="redo-note">
+              결과물 반려 → 재작업: {redoers.map(t => t.name + ' (' + ({ waiting: '대기', inprogress: '진행중', done: '완료', hold: '홀드', drop: '드롭', handoff: '외주 이관' }[t.status] || '') + ')').join(', ')}
             </div>
           )}
 
@@ -574,6 +627,8 @@ function StatusControl({ form, setForm, outTasks = [], onOpenTask }) {
       setForm(f => ({
         ...f,
         status: 'inprogress',
+        // 외주로 넘겼던 일을 다시 맡으면 외주 재작업으로 연결해 둔다
+        redoOf: f.redoOf || (op && op.type === 'handoff' && op.ref ? op.ref : null),
         pauses: cleanPauses(f.pauses).map(p => (p === op || (op && p.from === op.from && !p.to) ? { ...p, to: date } : p)),
       }));
     } else {

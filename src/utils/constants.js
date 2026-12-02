@@ -98,6 +98,12 @@ export const INHOUSE_LABELS = {
 // 제품군. 건과는 제품마다 볼케이스와 외박스가 필수다.
 export const PRODUCT_LINE = { dry: '건과', ice: '빙과' };
 
+// 제품 구분. 빙과는 처음부터 이 다섯 가지 중에서 고른다.
+export const PRODUCT_CAT = {
+  ice: ['바', '샌드·모나카', '튜브', '지펜슬', '콘'],
+  dry: ['젤리', '와플', '캔디', '웨하스'],
+};
+
 // 작업 구성에서 한 번 눌러 추가하는 종류
 export const ITEM_SUGGEST = {
   dry: ['버티컬', '삼방', '스탠딩', '볼케이스', '외박스'],

@@ -1,8 +1,21 @@
 import React from 'react';
-import { STATUS, CAT, TYPE_LABELS } from '../utils/constants';
+import { STATUS, CAT, TYPE_LABELS, PRODUCT_LINE } from '../utils/constants';
 import { fmtDate, pct, curStep, getDdayInfo } from '../utils/helpers';
 
-function TaskCard({ t, onRowClick }) {
+// 제품 정보 한 줄: '빙과 · 콘' 과 IP 이름
+function ProdMeta({ p, t }) {
+  if (!p && !t.redoOf) return null;
+  const parts = p ? [PRODUCT_LINE[p.line], p.category].filter(Boolean) : [];
+  return (
+    <span className="tk-meta">
+      {p && p.ip && <span className="tk-ip">{p.ip}</span>}
+      {parts.length > 0 && <span>{parts.join(' · ')}</span>}
+      {t.redoOf && <span className="tk-redo">외주 재작업</span>}
+    </span>
+  );
+}
+
+function TaskCard({ t, prod, onRowClick }) {
   const st  = STATUS[t.status];
   const cat = CAT[t.cat] || { l: '', b: '', i: '' };
   const p   = pct(t);
@@ -20,7 +33,7 @@ function TaskCard({ t, onRowClick }) {
   return (
     <div className="task-card" onClick={() => onRowClick(t.id)}>
       <div className="task-card-top">
-        <span className="task-card-name">{t.name}</span>
+        <span className="task-card-name">{t.name}<ProdMeta p={prod} t={t} /></span>
         <div className="task-card-badges">
           <span className={'bdg ' + cat.b}>{cat.l}</span>
           {tb}{pkgLabel}
@@ -58,7 +71,8 @@ function TaskCard({ t, onRowClick }) {
   );
 }
 
-export default function TaskTable({ rows, onRowClick }) {
+export default function TaskTable({ rows, onRowClick, projects = [] }) {
+  const pById = {}; projects.forEach(p => { pById[p.id] = p; });
   if (!rows.length) {
     return (
       <div className="empty-r" style={{ padding: '2rem', textAlign: 'center', color: '#8A8A8A', fontSize: 13 }}>
@@ -107,7 +121,7 @@ export default function TaskTable({ rows, onRowClick }) {
                   : <span style={{ color: '#8A8A8A' }}>—</span>;
               return (
                 <tr key={t.id} className="row" onClick={() => onRowClick(t.id)}>
-                  <td style={{ fontWeight: 500, fontSize: 13 }}>{t.name}</td>
+                  <td style={{ fontWeight: 500, fontSize: 13 }}>{t.name}<ProdMeta p={pById[t.projectId]} t={t} /></td>
                   <td><span className={'bdg ' + cat.b}>{cat.l}</span></td>
                   <td>{tb}{pkgLabel}</td>
                   <td>
@@ -127,7 +141,7 @@ export default function TaskTable({ rows, onRowClick }) {
 
       {/* 모바일 카드 목록 */}
       <div className="task-cards-wrap">
-        {rows.map(t => <TaskCard key={t.id} t={t} onRowClick={onRowClick} />)}
+        {rows.map(t => <TaskCard key={t.id} t={t} prod={pById[t.projectId]} onRowClick={onRowClick} />)}
       </div>
     </>
   );

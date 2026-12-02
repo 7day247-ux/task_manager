@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import Icon from '../components/Icon';
-import { CAT } from '../utils/constants';
+import { CAT, PRODUCT_LINE, PRODUCT_CAT } from '../utils/constants';
 import { isCustomCat, getSteps, pct, openPause, pausedWorkdays, elapsedDays } from '../utils/helpers';
 import TaskTable from '../components/TaskTable';
 import LeadTimeModal from '../components/LeadTimeModal';
@@ -17,8 +17,33 @@ const VIEWS = [
 
 const md = d => (d ? d.slice(5).replace('-', '.') : '');
 
-export default function Tasks({ tasks, onOpenTask, filterStatus }) {
+const ssGet = (k, d) => { try { return sessionStorage.getItem(k) || d; } catch { return d; } };
+const ssSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* 저장 안 돼도 괜찮음 */ } };
+
+export default function Tasks({ tasks: allTasks, projects = [], onOpenTask, filterStatus }) {
   const [ltOpen, setLtOpen] = useState(false);
+  // 제품 필터: 건과/빙과 → 구분(콘 등), IP. 화면을 옮겨도 유지한다.
+  const [line, setLine] = useState(() => ssGet('tk-line', 'all'));
+  const [pcat, setPcat] = useState(() => ssGet('tk-pcat', ''));
+  const [ip, setIp]     = useState(() => ssGet('tk-ip', ''));
+  const pickLine = v => { setLine(v); setPcat(''); ssSet('tk-line', v); ssSet('tk-pcat', ''); };
+  const pickCat  = v => { const n = pcat === v ? '' : v; setPcat(n); ssSet('tk-pcat', n); };
+  const pickIp   = v => { setIp(v); ssSet('tk-ip', v); };
+
+  const pById = {}; projects.forEach(p => { pById[p.id] = p; });
+  const match = t => {
+    const p = pById[t.projectId];
+    if (line !== 'all' && (!p || p.line !== line)) return false;
+    if (pcat && (!p || p.category !== pcat)) return false;
+    if (ip && (!p || p.ip !== ip)) return false;
+    return true;
+  };
+  const tasks = allTasks.filter(match);
+  const live = allTasks.filter(t => t.status !== 'done' && t.status !== 'drop');
+  const lineCnt = l => live.filter(t => { const p = pById[t.projectId]; return p && p.line === l; }).length;
+  const catCnt = c => live.filter(t => { const p = pById[t.projectId]; return p && p.line === line && p.category === c; }).length;
+  const ips = [...new Set(projects.filter(p => p.ip && allTasks.some(t => t.projectId === p.id)).map(p => p.ip))].sort();
+  const filtered = line !== 'all' || pcat || ip;
   const [tv, setTv] = useState(filterStatus === 'hold' ? 'hold' : filterStatus ? 'all' : 'cat');
 
   const active = filterStatus === 'asap'
@@ -62,6 +87,7 @@ export default function Tasks({ tasks, onOpenTask, filterStatus }) {
     if (tv === 'cat') {
       return Object.entries(CAT).map(([key, meta]) => {
         const rows = active.filter(t => t.cat === key);
+        if (filtered && !rows.length) return null;
         return (
           <div key={key} className="tcat">
             <div className="tcat-hd">
@@ -71,7 +97,7 @@ export default function Tasks({ tasks, onOpenTask, filterStatus }) {
               <button className="btn btn-sm btn-p tcat-add" onClick={() => onOpenTask(null, key)}>+ 추가</button>
             </div>
             <div className="ttbl">
-              <TaskTable rows={rows} onRowClick={onOpenTask} />
+              <TaskTable rows={rows} projects={projects} onRowClick={onOpenTask} />
             </div>
           </div>
         );
@@ -99,7 +125,7 @@ export default function Tasks({ tasks, onOpenTask, filterStatus }) {
 
     return (
       <div className="ttbl">
-        <TaskTable rows={sorted} onRowClick={onOpenTask} />
+        <TaskTable rows={sorted} projects={projects} onRowClick={onOpenTask} />
       </div>
     );
   }
@@ -127,6 +153,29 @@ export default function Tasks({ tasks, onOpenTask, filterStatus }) {
           </button>
         ))}
       </div>
+
+      <div className="tk-filter">
+        {[['all', '전체'], ['dry', PRODUCT_LINE.dry], ['ice', PRODUCT_LINE.ice]].map(([k, l]) => (
+          <button key={k} className={'chip chip-s' + (line === k ? ' on' : '')} onClick={() => pickLine(k)}>
+            {l}{k !== 'all' && <small> {lineCnt(k)}</small>}
+          </button>
+        ))}
+        {ips.length > 0 && (
+          <select className={'fs tk-ipsel' + (ip ? ' on' : '')} value={ip} onChange={e => pickIp(e.target.value)}>
+            <option value="">모든 IP</option>
+            {ips.map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
+        )}
+      </div>
+      {PRODUCT_CAT[line] && (
+        <div className="tk-filter tk-sub">
+          {PRODUCT_CAT[line].map(c => (
+            <button key={c} className={'chip chip-s' + (pcat === c ? ' on' : '')} onClick={() => pickCat(c)}>
+              {c}<small> {catCnt(c)}</small>
+            </button>
+          ))}
+        </div>
+      )}
 
       <div id="tasks-wrap">{renderContent()}</div>
     </div>

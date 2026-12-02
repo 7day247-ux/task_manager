@@ -1005,3 +1005,18 @@ input.fi[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-widt
 .lt-name{flex:1;color:#333;}
 .lt-wk{width:56px;text-align:right;font-weight:600;color:#FF7A1A;font-variant-numeric:tabular-nums;}
 .lt-due{width:72px;text-align:right;color:#8A8A8A;font-size:12px;font-variant-numeric:tabular-nums;}
+
+/* ─── 태스크: 제품 필터·제품 정보 ─── */
+.tk-filter{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-8px 0 14px;}
+.tk-sub{margin-top:-6px;padding-left:10px;border-left:2px solid #FFD9BD;}
+.chip-s{padding:5px 12px;font-size:12px;}
+.chip-s small{font-size:11px;opacity:.6;}
+.tk-ipsel{width:auto;padding:5px 10px;font-size:12px;border-radius:20px;margin-left:auto;}
+.tk-ipsel.on{border-color:#FF7A1A;color:#C25A00;}
+.tk-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;font-size:11px;font-weight:400;color:#8A8A8A;}
+.tk-ip{padding:1px 7px;border-radius:999px;background:#FFE8D6;color:#C25A00;}
+.tk-redo{padding:1px 7px;border-radius:999px;background:#ECE7FA;color:#5B47A8;}
+
+.pe-row{margin-top:6px;}
+.pe-row .fs,.pe-row .fi{flex:1 1 90px;min-width:0;}
+.redo-note{margin:-4px 0 14px;padding:8px 12px;border-radius:10px;background:#ECE7FA;color:#5B47A8;font-size:12px;}

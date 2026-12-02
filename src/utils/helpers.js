@@ -107,6 +107,7 @@ export function toRow(d) {
     final_type: d.finalType || '',
     project_id: d.projectId || null,
     pauses: cleanPauses(d.pauses),
+    redo_of: d.redoOf || null,
   };
 }
 
@@ -187,6 +188,7 @@ export function mapTask(r) {
     finalType: r.final_type || '',
     projectId: r.project_id || null,
     pauses: cleanPauses(r.pauses),
+    redoOf: r.redo_of || null,
   };
 }
 
